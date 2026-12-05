@@ -5,6 +5,7 @@ EXTREMEKRNL_REPO="https://github.com/Ocin4ever/ExtremeKernel/releases"
 # because it is the newest verified d2s release; do not change the kernel to
 # chase a userspace service failure without new kernel evidence.
 EXTREMEKRNL_VERSION="v2.0"
+D2S_FIXED_BOOT_SHA256="b848a1ced458764dc4a2159eb3a6ab96def2380f60da1acc6d58a6ea2ef0a28d"
 KERNELSU_MANAGER_APK="https://github.com/KernelSU-Next/KernelSU-Next/releases/download/v1.0.9/KernelSU_Next_v1.0.9_12797-release.apk"
 KERNELSU_MANAGER_SHA256="0013c41c9aeda2699f8a8af840839eb495f89bce7264b5c8fa42152b4c8d9a1e"
 
@@ -44,6 +45,17 @@ REPLACE_KERNEL_BINARIES()
     unzip -q -j "$TMP_DIR/krnl.zip" \
         "files/boot.img" "files/dtbo.img" "files/dtb.img" \
         -d "$WORK_DIR/kernel"
+
+    # shortcut: the d2s kernel with the cgroup_sk_clone() fix is a locally built, opt-in boot.img;
+    # build it from published source before any release that carries it.
+    if [[ "$TARGET_CODENAME" == "d2s" && -n "${D2S_FIXED_BOOT_IMG:-}" ]]; then
+        LOG "Replacing boot.img with the d2s build that has the cgroup_sk_clone fix"
+        printf '%s  %s\n' "$D2S_FIXED_BOOT_SHA256" "$D2S_FIXED_BOOT_IMG" | \
+            sha256sum --check --strict - || exit 1
+        cp -f "$D2S_FIXED_BOOT_IMG" "$WORK_DIR/kernel/boot.img" || exit 1
+    else
+        LOG "Shipping the ExtremeKRNL $EXTREMEKRNL_VERSION boot.img (no cgroup_sk_clone fix)"
+    fi
 
     rm -rf "$TMP_DIR"
 }

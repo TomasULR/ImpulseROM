@@ -1,21 +1,23 @@
 # Kernel source (GPLv2)
 
-The Linux kernel is licensed under GPLv2. Impulse ROM does not vendor or
-build kernel source itself — the ROM build downloads a prebuilt, checksum-verified
-flashable kernel package as a build input. This document records exactly what
-is and is not currently provable about that package's source correspondence.
-Everything below was verified directly against GitHub on 2026-09-19; nothing
-here is guessed.
+The Linux kernel is licensed under GPLv2. Impulse ROM does not vendor kernel source in this repository.
+The ROM build downloads a prebuilt, checksum-verified ExtremeKRNL package, and **since OneUI9 Alpha 2 the
+d2s `boot.img` carries a kernel that Impulse rebuilt from public source with a fix**. This document records
+what is and is not provable about both.
 
-## Has Impulse modified the kernel?
+## Kernel shipped in OneUI9 Alpha 2 (d2s)
 
-**No.** `platform/exynos9825/patches/extremekrnl/customize.sh` only downloads,
-checksum-verifies, and repackages a prebuilt kernel release. There is no
-kernel source tree in this repository and no kernel submodule in
-`.gitmodules`. If Impulse modifies kernel source in the future, those
-modifications must be published separately under GPLv2 (a public fork of the
-kernel repository, with the changes as commits), and this document must be
-updated to reflect it.
+- Source: <https://github.com/TomasULR/ExtremeKernel>, branch `impulse-d2s`, based on
+  `Ocin4ever/ExtremeKernel` branch `sixteen` commit `2e37d06ac7`.
+- Changes: `cgroup_bpf_get()` added in `cgroup_sk_clone()`; KernelSU-Next moved to `89a0d4c5` (v1.1.0)
+  with a one-hunk version guard; the configuration (`impulse/d2s.config`) was read from the ExtremeKRNL
+  v2.0 kernel running on the phone; fixed build user and host name.
+- Build: `impulse/build.sh` with AOSP clang `r547379`.
+- The kernel is placed into the ExtremeKRNL v2.0 `boot.img` (ramdisk and header unchanged apart from kernel
+  size and image id). `dtb.img` and `dtbo.img` are the v2.0 files.
+- The build step is opt-in (`D2S_FIXED_BOOT_IMG`, checksum pinned in
+  `platform/exynos9825/patches/extremekrnl/customize.sh`).
+- Known difference from the v2.0 binary: its `anxiety` I/O scheduler is not in the public source.
 
 ## Repositories involved
 
@@ -45,7 +47,7 @@ family. This audit did not find a direct fork/parent link between the two on
 GitHub. Resolve this with the ExtremeXT/Ocin4ever maintainers before stating
 a single authoritative kernel source repository in public-facing materials.
 
-## What is verified for the `v2.0` kernel release (used by Alpha 1 and Alpha 2)
+## What is verified for the `v2.0` kernel release (Alpha 1; base `boot.img`, `dtb`, `dtbo` of Alpha 2)
 
 - Tag `v2.0` on `Ocin4ever/ExtremeKernel` resolves to commit
   `f54c88ef6171ff3c4b5067911d5e8e4a0c62ec17` ("Update build.yml"), confirmed
@@ -60,10 +62,9 @@ a single authoritative kernel source repository in public-facing materials.
   exact value is pinned in `platform/exynos9825/patches/extremekrnl/customize.sh`
   and was independently re-verified by hashing a locally-held copy of that
   release asset — **the hashes match.**
-- The `boot.img`/`dtb.img`/`dtbo.img` shipped inside the Impulse Alpha 1 and
-  Alpha 2 ROM packages are byte-for-byte identical to that same verified
-  `v2.0` release asset (per `docs/RELEASE_WORK_20260919.md`'s recorded
-  comparison).
+- The `boot.img`/`dtb.img`/`dtbo.img` of the earlier Impulse packages compared byte-for-byte identical to
+  that `v2.0` release asset (per `docs/RELEASE_WORK_20260919.md`). This does not apply to the OneUI9 Alpha 2
+  `boot.img`, which carries the rebuilt kernel described above.
 
 ## What is NOT verified: the exact KernelSU-Next commit actually compiled in
 
