@@ -59,17 +59,33 @@ def payload_image(apex, dest):
     return dest
 
 
-def build_image(base, multilib, tree, out, label):
+def apply_patches(root, patches):
+    """Replace each (path, old, new) byte pattern, which must occur exactly once, in the dumped tree."""
+    for path, old, new in patches:
+        target = f"{root}{path}"
+        with open(target, "rb") as handle:
+            data = handle.read()
+        if data.count(old) != 1:
+            raise SystemExit(f"{path}: pattern {old.hex()} occurs {data.count(old)} times, expected 1")
+        with open(target, "wb") as handle:
+            handle.write(data.replace(old, new))
+
+
+def build_image(base, multilib, tree, out, label, patches=()):
     entries = [(base, *entry) for entry in walk(base)]
     known = {entry[1] for entry in entries}
-    added = [(multilib, *entry) for entry in walk(multilib) if entry[0] not in known]
-    if not added:
+    added = [(multilib, *entry) for entry in walk(multilib) if entry[0] not in known] if multilib else []
+    if multilib and not added:
         raise SystemExit(f"{multilib}: nothing to add to {base}")
+    if not multilib and not patches:
+        raise SystemExit(f"{base}: nothing to patch")
 
     os.makedirs(f"{tree}/base")
-    os.makedirs(f"{tree}/multilib")
     debugfs(base, f"rdump / {tree}/base")
-    debugfs(multilib, f"rdump / {tree}/multilib")
+    if multilib:
+        os.makedirs(f"{tree}/multilib")
+        debugfs(multilib, f"rdump / {tree}/multilib")
+    apply_patches(f"{tree}/base", patches)
 
     size = sum(os.lstat(f"{tree}/{'base' if img == base else 'multilib'}{entry}").st_size // BLOCK + 2
                for img, entry, *_ in entries + added)
@@ -131,20 +147,21 @@ def write_apex(base_apex, image, pubkey, out):
                 dst.writestr(info, src.read(item.filename))
 
 
-def main():
-    base_apex, multilib_apex, out_apex, avbtool, signapk, cert, pk8 = sys.argv[1:8]
+def rebuild(base_apex, multilib_apex, out_apex, avbtool, signapk, cert, pk8, patches=()):
+    """Write out_apex from base_apex, optionally merging a multilib APEX and patching files."""
     with tempfile.TemporaryDirectory(prefix="apex-merge-") as tmp:
         base = payload_image(base_apex, f"{tmp}/base.img")
-        multilib = payload_image(multilib_apex, f"{tmp}/multilib.img")
+        multilib = payload_image(multilib_apex, f"{tmp}/multilib.img") if multilib_apex else None
         for image in (base, multilib):
-            # rdump and ls read past the footer harmlessly, but the footer must not be copied.
-            run(avbtool, "erase_footer", "--image", image)
+            if image:
+                # rdump and ls read past the footer harmlessly, but the footer must not be copied.
+                run(avbtool, "erase_footer", "--image", image)
         info = run(avbtool, "info_image", "--image", payload_image(base_apex, f"{tmp}/info.img"))
         salt = re.search(r"Salt:\s+(\w+)", info).group(1)
 
         image = f"{tmp}/merged.img"
         label = os.path.basename(out_apex).removesuffix(".apex")[:16]
-        added = build_image(base, multilib, f"{tmp}/tree", image, label)
+        added = build_image(base, multilib, f"{tmp}/tree", image, label, patches)
 
         key = f"{tmp}/key.pem"
         pubkey = f"{tmp}/apex_pubkey"
@@ -161,6 +178,11 @@ def main():
         # PackageManager parses every APEX as an APK and reboots the phone if its signature is invalid.
         run(signapk, "-a", str(BLOCK), "--align-file-size", cert, pk8, unsigned, out_apex)
     print(f"{out_apex}: added {added} entries, {os.path.getsize(out_apex)} bytes")
+
+
+def main():
+    base_apex, multilib_apex, out_apex, avbtool, signapk, cert, pk8 = sys.argv[1:8]
+    rebuild(base_apex, multilib_apex, out_apex, avbtool, signapk, cert, pk8)
 
 
 if __name__ == "__main__":

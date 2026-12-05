@@ -310,8 +310,12 @@ HEX_PATCH "$BPF_CONNECTIVITY" "3f2303d5ff4301d1fd7b02a9f51b00f9f44f04a9fd8300915
     ABORT "Failed to patch LoopbackEventHandler::Start"
 HEX_PATCH "$BPF_CONNECTIVITY" "3f2303d5fd7bbfa9fd0300911f2003d568f60410" "c0035fd6fd7bbfa9fd0300911f2003d568f60410" || \
     ABORT "Failed to patch LoopbackEventHandler::Stop"
+# startClatd spawns clatd (464XLAT) with POSIX_SPAWN_CLOEXEC_DEFAULT, which the 4.14 kernel cannot
+# honour (see the netd patch below): posix_spawnattr_setflags(0x140) -> (0x40).
+HEX_PATCH "$BPF_CONNECTIVITY" "01288052d51e0094" "01088052d51e0094" || \
+    ABORT "Failed to patch the clatd spawn flags"
 if [ "$(sha256sum "$BPF_CONNECTIVITY" | cut -d " " -f 1)" != \
-        "15f6410c48617e957f5c9902f96c0dff9d49763fb4598f656c145c6247af28d9" ]; then
+        "f70e465c64fcd718be1e772e4fb7e517e18b98c8a9aeebb971565380d759f61d" ]; then
     ABORT "Patched libservice-connectivity hash mismatch"
 fi
 SET_METADATA "system" "system/etc/netbpfload_compat/lib64" \
@@ -363,6 +367,113 @@ fi
 unset LIBUI
 LOG_STEP_OUT
 
+# The prebuilt primary boot image belongs to the donor's framework.jar, which ROM patches
+# rewrite. ART rejected it on every boot and ran the framework without AOT code. Without an
+# image on /system, odrefresh compiles a matching one to /data on the first boot.
+# shortcut: /system/etc/boot-image.prof still holds the donor checksums of framework.jar
+# (classes, classes3, classes6) and knoxsdk.jar, so those stay uncompiled; remap the profile.
+LOG_STEP_IN "- Removing the prebuilt boot image (does not match the patched framework)"
+FRAMEWORK_DIR="$WORK_DIR/system/system/framework"
+[ -f "$FRAMEWORK_DIR/arm64/boot-framework.oat" ] || ABORT "No prebuilt boot image to remove"
+FIND_BOOT_IMAGE() { find "$FRAMEWORK_DIR" -maxdepth 2 -name "boot*" \( -name "*.art" -o -name "*.oat" -o -name "*.vdex" \) -printf '%P\n'; }
+while IFS= read -r BOOT_IMAGE_FILE
+do
+    DELETE_FROM_WORK_DIR "system" "system/framework/$BOOT_IMAGE_FILE"
+done <<< "$(FIND_BOOT_IMAGE)"
+[ -z "$(FIND_BOOT_IMAGE)" ] || ABORT "Prebuilt boot image files are still present"
+unset -f FIND_BOOT_IMAGE
+unset FRAMEWORK_DIR BOOT_IMAGE_FILE
+LOG_STEP_OUT
+
+# The Android 17 libion only talks to DMA-BUF heaps (/dev/dma_heap), which the 4.14 kernel
+# does not have; it dropped the legacy /dev/ion path. The stock Note10+ camera, the ArcSoft
+# imaging libraries and the MFP20 HDR service allocate through ion_alloc_fd, got no fd back
+# and crashed in memcpy to MAP_FAILED right after the first photo. Use the stock legacy
+# libion (same exports) in both ABIs and let apps open /dev/ion.
+LOG_STEP_IN "- Restoring the legacy ION library"
+for ION_LIB in lib lib64
+do
+    ADD_TO_WORK_DIR "$TARGET_COMPAT_SOURCE" "system" "system/$ION_LIB/libion.so" \
+        0 0 644 "u:object_r:system_lib_file:s0"
+done
+echo "(allow appdomain ion_device (chr_file (open read write getattr ioctl map)))" >> \
+    "$WORK_DIR/system/system/etc/selinux/plat_sepolicy.cil"
+unset ION_LIB
+LOG_STEP_OUT
+
+# The Android 17 native zygote (zygote_next, used by Chrome/Chromium NativeOnly sandboxed
+# services) drops the capability bounding set for caps 0..40 and unwraps the result, but the
+# 4.14 kernel stops at CAP_AUDIT_READ (37): PR_CAPBSET_READ(38) fails with EINVAL, the child
+# panics (SIGABRT, no log) before it opens its socket and system_server waits 70 s in
+# AppZygote.connectToZygote -> watchdog -> soft restart. Limit the mask to caps 0..37.
+LOG_STEP_IN "- Limiting the native zygote capability drop to the kernel's capabilities"
+ZYGOTE_LIB="$WORK_DIR/system/system/lib64/libzygote.dylib.so"
+if [ "$(sha256sum "$ZYGOTE_LIB" | cut -d " " -f 1)" != \
+        "fe15cf4047800ad2fac28f071009cd9cdb15f970356075ee883895865d27d9d9" ]; then
+    ABORT "libzygote.dylib.so input hash changed"
+fi
+HEX_PATCH "$ZYGOTE_LIB" "e81b40f9e9a340b2f5031faa" "e81b40f9e99740b2f5031faa" || \
+    ABORT "Failed to patch the native zygote capability mask"
+if [ "$(sha256sum "$ZYGOTE_LIB" | cut -d " " -f 1)" != \
+        "3a84fd5c523d9a26e652ef8633233e1bb55d581910adf1a5a8ef28965d850c95" ]; then
+    ABORT "Patched libzygote.dylib.so hash mismatch"
+fi
+unset ZYGOTE_LIB
+LOG_STEP_OUT
+
+# Hotspot: netd runs dnsmasq as the DNS proxy and spawns it with posix_spawn and
+# POSIX_SPAWN_CLOEXEC_DEFAULT. Bionic implements that flag with close_range(), which the 4.14
+# kernel lacks (ENOSYS), and the child exits 127 before exec while netd sees a successful spawn.
+# dnsmasq never ran, netd got EPIPE and the hotspot clients had no DNS. Keep only
+# POSIX_SPAWN_USEVFORK: `mov w1, #0x140` -> `mov w1, #0x40` in TetherController::startTethering.
+LOG_STEP_IN "- Letting netd spawn dnsmasq on a kernel without close_range"
+NETD_BIN="$WORK_DIR/system/system/bin/netd"
+if [ "$(sha256sum "$NETD_BIN" | cut -d " " -f 1)" != \
+        "460a2014ceb908c70b1015e5477e622a46d490cceee9c9e22eb6f3d24a698c81" ]; then
+    ABORT "netd input hash changed"
+fi
+HEX_PATCH "$NETD_BIN" "0128805211b60094" "0108805211b60094" || \
+    ABORT "Failed to patch the netd dnsmasq spawn flags"
+if [ "$(sha256sum "$NETD_BIN" | cut -d " " -f 1)" != \
+        "775f88c7dc7ef60b2015856cbb64baa2f9c6783a5481f7052b0e179ad9344ac0" ]; then
+    ABORT "Patched netd hash mismatch"
+fi
+unset NETD_BIN
+LOG_STEP_OUT
+
+# Test builds only (IMPULSE_DEBUG_LOGD=1): copy the kernel log and the SELinux audit stream
+# into logcat so panics/denials can be read over adb without root.
+if [ -n "${IMPULSE_DEBUG_LOGD:-}" ]; then
+    SET_PROP "system" "ro.logd.kernel" "true"
+    SET_PROP "system" "ro.logd.auditd" "true"
+fi
+
+# com.android.media.swcodec bundles its own libui with the same api > 35 gates. Without
+# the fix every software codec instance aborts with "gralloc-mapper is missing" and
+# mediaswcodec crash-loops (HEVC/AVC software decode, camera and Chromium media).
+# The compressed APEX is replaced by a plain, patched and re-signed one.
+LOG_STEP_IN "- Restoring the gralloc 2.x mapper in the media.swcodec APEX"
+SWCODEC_CAPEX="$WORK_DIR/system/system/apex/com.google.android.media.swcodec_compressed.apex"
+if [ "$(sha256sum "$SWCODEC_CAPEX" | cut -d " " -f 1)" != \
+        "d66fd3d1b7d3f3686a9ba685dc49199bd6ed8fbe6ed5bccb039768a1a0608fa9" ]; then
+    ABORT "media.swcodec APEX input hash changed"
+fi
+SWCODEC_CERT_PREFIX="aosp"
+$ROM_IS_OFFICIAL && SWCODEC_CERT_PREFIX="impulse"
+EVAL "python3 \"$SRC_DIR/scripts/internal/patch_apex_files.py\" \
+    \"$SWCODEC_CAPEX\" \"$WORK_DIR/system/system/apex/com.google.android.media.swcodec.apex\" \
+    avbtool signapk \
+    \"$SRC_DIR/security/${SWCODEC_CERT_PREFIX}_platform.x509.pem\" \
+    \"$SRC_DIR/security/${SWCODEC_CERT_PREFIX}_platform.pk8\" \
+    /lib64/libui.so=1f8c0071ac050054=1f8c00711f2003d5 \
+    /lib64/libui.so=1f8c0071ac030054=1f8c00711f2003d5 \
+    /lib64/libui.so=1f8c00716c000054=1f8c00711f2003d5" || \
+    ABORT "Failed to patch the media.swcodec APEX"
+DELETE_FROM_WORK_DIR "system" "system/apex/com.google.android.media.swcodec_compressed.apex"
+SET_METADATA "system" "system/apex/com.google.android.media.swcodec.apex" 0 0 644 "u:object_r:system_file:s0"
+unset SWCODEC_CAPEX SWCODEC_CERT_PREFIX
+LOG_STEP_OUT
+
 # SDHMS decrypts its thermal policy with SHA-256(SIOP_POLICY_FILENAME). The donor's
 # assets only decrypt under the S24 FE name, whose policy crash-loops SDHMS here, so
 # the Note10+ name yields garbage and the "Fails to parse DEFAULT policy XML" warning.
@@ -409,3 +520,11 @@ unset BPF_INPUT_SHA256 BPF_INPUT_PATH BPF_INPUT_UID BPF_INPUT_GID
 unset BPF_INPUT_MODE BPF_INPUT_LABEL BPF_OUTPUT
 unset BPF_LOADER BPF_GATE BPF_FROM BPF_TO BPF_MATCH_COUNT
 unset BPF_INIT_RC BPF_TRIGGER_COUNT
+
+# The stock /omr partition's root carries no usable SELinux label, so radio, zygote, audio and
+# wallpaper are denied the carrier files on it. Relabel it from file_contexts once it is mounted.
+cat > "$WORK_DIR/system/system/etc/init/zz_omr_label.rc" <<'RC'
+on post-fs-data
+    restorecon_recursive /omr
+RC
+SET_METADATA "system" "system/etc/init/zz_omr_label.rc" 0 0 644 "u:object_r:system_file:s0"

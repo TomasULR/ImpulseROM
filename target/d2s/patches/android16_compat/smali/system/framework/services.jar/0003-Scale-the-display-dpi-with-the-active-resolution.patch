@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ImpulseROM <noreply@localhost>
+Subject: [PATCH] Scale the display dpi with the active resolution
+
+The Exynos 9825 HWC reports the physical dpi for every resolution mode. Samsung code
+(UDFPS FOD rect and icon size, SemUdfpsHelper) assumes xdpi/ydpi scale with the active
+resolution; unscaled values make the fingerprint area too big and offset on FHD/HD.
+---
+
+--- a/smali/com/android/server/display/LocalDisplayAdapter$LocalDisplayDevice.smali
++++ b/smali/com/android/server/display/LocalDisplayAdapter$LocalDisplayDevice.smali
+@@ -2418,12 +2418,27 @@
+ 
+     iget-object v2, v0, Lcom/android/server/display/LocalDisplayAdapter$LocalDisplayDevice;->mInfo:Lcom/android/server/display/DisplayDeviceInfo;
+ 
++    # d2s: the panel modes all report the physical dpi of the 1440 px mode. Samsung code
++    # (FOD sizing, SemUdfpsHelper) expects xdpi/ydpi of the ACTIVE resolution, so scale
++    # them with width / 1440 (v5 and v3 are dead here, v1 is the mode).
++    iget v5, v1, Landroid/view/SurfaceControl$DisplayMode;->width:I
++
++    int-to-float v5, v5
++
++    const/high16 v3, 0x44b40000    # 1440.0f
++
++    div-float/2addr v5, v3
++
+     iget v3, v1, Landroid/view/SurfaceControl$DisplayMode;->xDpi:F
+ 
++    mul-float/2addr v3, v5
++
+     iput v3, v2, Lcom/android/server/display/DisplayDeviceInfo;->xDpi:F
+ 
+     iget v1, v1, Landroid/view/SurfaceControl$DisplayMode;->yDpi:F
+ 
++    mul-float/2addr v1, v5
++
+     iput v1, v2, Lcom/android/server/display/DisplayDeviceInfo;->yDpi:F
+ 
+     iget-object v1, v0, Lcom/android/server/display/LocalDisplayAdapter$LocalDisplayDevice;->mStaticDisplayInfo:Landroid/view/SurfaceControl$StaticDisplayInfo;
+
+-- 
+2.43.0

@@ -111,6 +111,10 @@ D2S_PLATFORM_NATIVE_API36_FILES = (
     "system/system/lib64/libui.so",
 )
 # Three api > 35 gates removed so the d2s gralloc 2.x mapper still loads.
+D2S_LEGACY_ION_SHA256 = {
+    "lib": "5e462f3b2f8316ae6a6733e756ff965997b9d0b33dafdf102c5212bbb993db39",
+    "lib64": "51227c173fc18c325fa4ba1e146191fa700a15b280159ced153a25f446828e15",
+}
 D2S_LIBUI_PATH = "system/system/lib64/libui.so"
 D2S_LIBUI_SHA256 = (
     "ef711d73fea58a7b234ff35cf66e2ef8b7bfae37cd8923d8adf8cf751e0bb606"
@@ -696,13 +700,19 @@ def _tree_manifest(root: Path) -> dict[str, tuple[str, int | str]]:
     return manifest
 
 
-def _compare_tree(source: Path, assembled: Path, label: str) -> list[str]:
+def _compare_tree(
+    source: Path, assembled: Path, label: str, ignore: frozenset[str] = frozenset()
+) -> list[str]:
     if not source.is_dir():
         return [f"validated multilib source is missing {label}: {source}"]
     if not assembled.is_dir():
         return [f"assembled work dir is missing {label}: {assembled}"]
-    source_manifest = _tree_manifest(source)
-    assembled_manifest = _tree_manifest(assembled)
+    source_manifest = {
+        k: v for k, v in _tree_manifest(source).items() if k not in ignore
+    }
+    assembled_manifest = {
+        k: v for k, v in _tree_manifest(assembled).items() if k not in ignore
+    }
     if source_manifest == assembled_manifest:
         return []
 
@@ -1061,13 +1071,26 @@ def validate_multilib_snapshot(work_dir: Path, firmware_dir: Path) -> list[str]:
     if not source_system.is_dir():
         source_system = firmware_dir / "system"
 
+    # The Android 17 libion only knows DMA-BUF heaps; the d2s kernel only has /dev/ion, so
+    # the stock legacy libion replaces it (target/d2s android16_compat). Pin that file.
+    legacy_ion = PLATFORM_NATIVE_API > 36
     errors.extend(
         _compare_tree(
             source_system / "lib",
             work_dir / "system/system/lib",
             "/system/lib",
+            frozenset({"libion.so"}) if legacy_ion else frozenset(),
         )
     )
+    if legacy_ion:
+        for lib_dir, pinned in D2S_LEGACY_ION_SHA256.items():
+            ion = work_dir / "system/system" / lib_dir / "libion.so"
+            actual = _sha256_file(ion) if ion.is_file() else "<missing>"
+            if actual != pinned:
+                errors.append(
+                    f"/system/{lib_dir}/libion.so is {actual}, expected the stock "
+                    f"legacy libion {pinned}"
+                )
 
     # A newer donor keeps its own 64-bit APEXes with the multilib payload merged in.
     merged_apexes = PLATFORM_NATIVE_API > 36
