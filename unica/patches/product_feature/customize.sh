@@ -175,9 +175,16 @@ if ! $SOURCE_HAS_QHD_DISPLAY; then
         # One UI 8.5 (API 36) already ships the whole Screen resolution UI and the multi
         # resolution window code; both are only switched off by folded constants.
         APPLY_PATCH "system" "system/framework/framework.jar" "$SRC_DIR/unica/patches/product_feature/resolution/framework.jar/0001-Enable-FW_SUPPORT_MULTI_RESOLUTION.patch"
+        # Per-resolution density (WQHD 560 / FHD 420 / HD 280): the mapping is derived from
+        # the SurfaceFlinger density, which has to be the one of the largest resolution.
+        APPLY_PATCH "system" "system/framework/framework.jar" "$SRC_DIR/unica/patches/product_feature/resolution/framework.jar/0002-Enable-FW_DENSITY_MAPPING.patch"
+        SET_PROP "vendor" "ro.sf.lcd_density" "560"
         APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" "$SRC_DIR/unica/patches/product_feature/resolution/SecSettings.apk/0001-Enable-screen-resolution-entry.patch"
         APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" "$SRC_DIR/unica/patches/product_feature/resolution/SecSettings.apk/0002-Keep-screen-resolution-selector.patch"
         APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" "$SRC_DIR/unica/patches/product_feature/resolution/SecSettings.apk/0003-Keep-screen-resolution-controller-available.patch"
+        # Settings crashed ("NumberFormatException: s == null") when the Screen resolution page
+        # was stopped before its selector had a value.
+        APPLY_PATCH "system" "system/priv-app/SecSettings/SecSettings.apk" "$SRC_DIR/unica/patches/product_feature/resolution/SecSettings.apk/0004-Do-not-crash-resolution-page-on-save-state.patch"
         SET_FLOATING_FEATURE_CONFIG "SEC_FLOATING_FEATURE_COMMON_CONFIG_DYN_RESOLUTION_CONTROL" "WQHD,FHD,HD"
         LOG_STEP_OUT
     fi

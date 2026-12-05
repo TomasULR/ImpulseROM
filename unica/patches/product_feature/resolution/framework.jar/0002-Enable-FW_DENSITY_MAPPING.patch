@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ImpulseROM <noreply@localhost>
+Subject: [PATCH] Enable FW_DENSITY_MAPPING
+
+With three supported resolutions LocalDisplayDevice builds a density mapping from the
+SurfaceFlinger density (the largest resolution): WQHD 560, FHD 420, HD 280. Without it
+every resolution keeps the same density and the UI is tiny or huge after a switch until
+the user touches the screen zoom. Needs ro.sf.lcd_density=560.
+---
+
+--- a/smali_classes6/com/samsung/android/rune/CoreRune.smali
++++ b/smali_classes6/com/samsung/android/rune/CoreRune.smali
+@@ -3001,7 +3001,7 @@
+ 
+     sput-boolean v3, Lcom/samsung/android/rune/CoreRune;->FW_MULTI_RESOLUTION_POLICY:Z
+ 
+-    sput-boolean v4, Lcom/samsung/android/rune/CoreRune;->FW_DENSITY_MAPPING:Z
++    sput-boolean v3, Lcom/samsung/android/rune/CoreRune;->FW_DENSITY_MAPPING:Z
+ 
+     sput-boolean v4, Lcom/samsung/android/rune/CoreRune;->FW_RESOLUTION_VOTE_FOR_BLOCK_APP:Z
+ 
+
+-- 
+2.43.0

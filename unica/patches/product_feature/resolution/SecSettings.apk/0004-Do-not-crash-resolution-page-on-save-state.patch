@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ImpulseROM <noreply@localhost>
+Subject: [PATCH] Do not crash the Screen resolution page when its value is not set yet
+
+ScreenResolutionFragment.onSaveInstanceState() runs Integer.parseInt() on the radio button's
+LiveData value. When the activity is stopped (screen off, app switch) before the selector
+has published a value, the String is null and Settings dies with
+"NumberFormatException: s == null". Skip saving the selection in that case.
+---
+
+--- a/smali_classes3/com/samsung/android/settings/display/ScreenResolutionFragment.smali
++++ b/smali_classes3/com/samsung/android/settings/display/ScreenResolutionFragment.smali
+@@ -946,6 +946,8 @@
+ 
+     check-cast v0, Ljava/lang/String;
+ 
++    if-eqz v0, :cond_impulse_no_value
++
+     invoke-static {v0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+ 
+     move-result v0
+@@ -954,6 +956,7 @@
+ 
+     invoke-virtual {p1, v1, v0}, Landroid/os/Bundle;->putInt(Ljava/lang/String;I)V
+ 
++    :cond_impulse_no_value
+     invoke-super {p0, p1}, Lcom/android/settings/SettingsPreferenceFragment;->onSaveInstanceState(Landroid/os/Bundle;)V
+ 
+     return-void
+
+-- 
+2.43.0
