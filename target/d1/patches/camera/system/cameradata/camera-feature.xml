@@ -25,12 +25,6 @@
     <local name="BACK_CAMERA_RESOLUTION_1BY1_LARGE" value="3024x3024" />
     <local name="BACK_CAMERA_PICTURE_DEFAULT_RESOLUTION" value="4032x3024" />
 
-    <!-- Back camera high resolution -->
-    <local name="BACK_CAMERA_RESOLUTION_HIGH_RESOLUTION_FULL_RATIO" value="4032x1908"/>
-    <local name="BACK_CAMERA_RESOLUTION_HIGH_RESOLUTION_16BY9" value="4032x2268"/>
-    <local name="BACK_CAMERA_RESOLUTION_SUPER_RESOLUTION" value="4032x3024"/>
-    <local name="BACK_CAMERA_RESOLUTION_HIGH_RESOLUTION_1BY1" value="3024x3024"/>
-
     <!-- Back wide camera resolution -->
     <local name="BACK_WIDE_CAMERA_RESOLUTION_FULL_RATIO" value="4608x2184"/>
     <local name="BACK_WIDE_CAMERA_RESOLUTION_16BY9_LARGE" value="4608x2592"/>

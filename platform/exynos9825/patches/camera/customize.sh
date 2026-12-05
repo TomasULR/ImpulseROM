@@ -166,6 +166,20 @@ WAIT_FOR_BACKGROUND_JOBS || exit 1
 
 LOG_STEP_OUT
 
+LOG_STEP_IN "- Restoring source AI models"
+# unica/stock_blobs swaps system/saiv for the Note10+ one, but FaceService, libImageCropper and
+# libStride are the source's: without their models FaceService segfaults and text extraction fails.
+DELETE_FROM_WORK_DIR "system" "system/saiv/textrecognition"
+for dir in textrecognition imageCropper text_alignment
+do
+    ADD_TO_WORK_DIR "$FW_DIR/$SOURCE_FIRMWARE_PATH" "system" "system/saiv/$dir" 0 0 755 "u:object_r:system_file:s0"
+done
+for f in "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/saiv/face/cluster_pb/"*
+do
+    ADD_TO_WORK_DIR "$FW_DIR/$SOURCE_FIRMWARE_PATH" "system" "system/saiv/face/cluster_pb/${f##*/}" 0 0 644 "u:object_r:system_file:s0"
+done
+LOG_STEP_OUT
+
 LOG_STEP_IN "- Restoring the stock Note10+ SamsungCamera"
 # The module payload is EternityROM's camera, edited after Samsung signed it:
 # apksigner reports "DOES NOT VERIFY" (the manifest lists res/*.xml entries that
