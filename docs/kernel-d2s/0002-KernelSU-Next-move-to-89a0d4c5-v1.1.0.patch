@@ -1,0 +1,20 @@
+From 5fc1058aaf579723e9c3abf4ec0c9e2a06356df3 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tom=C3=A1=C5=A1=20Ulrych?=
+ <74597246+TomasULR@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 20:44:21 +0100
+Subject: [PATCH 2/4] KernelSU-Next: move to 89a0d4c5 (v1.1.0)
+
+---
+ KernelSU-Next | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/KernelSU-Next b/KernelSU-Next
+index 224169649..89a0d4c53 160000
+--- a/KernelSU-Next
++++ b/KernelSU-Next
+@@ -1 +1 @@
+-Subproject commit 2241696498ce9dd742ce80b52c3ed6cca26e03ea
++Subproject commit 89a0d4c53e9d5d8c6d53922f342d858c4c7f300c
+-- 
+2.43.0
+

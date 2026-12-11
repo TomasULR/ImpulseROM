@@ -1,0 +1,29 @@
+From e3271223568ab15d10983b49e9e97097e7a3ac62 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tom=C3=A1=C5=A1=20Ulrych?=
+ <74597246+TomasULR@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 20:44:21 +0100
+Subject: [PATCH 1/4] cgroup: take the cgroup-bpf reference in
+ cgroup_sk_clone()
+
+cgroup_sk_free() drops both the cgroup reference and the cgroup-bpf
+reference, but the clone path only took the former. Cloned sockets then
+released a reference they never held.
+---
+ kernel/cgroup/cgroup.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/kernel/cgroup/cgroup.c b/kernel/cgroup/cgroup.c
+index 85661f73b..f7e926c06 100644
+--- a/kernel/cgroup/cgroup.c
++++ b/kernel/cgroup/cgroup.c
+@@ -6236,6 +6236,7 @@ void cgroup_sk_clone(struct sock_cgroup_data *skcd)
+ 		 * Don't use cgroup_get_live().
+ 		 */
+ 		cgroup_get(sock_cgroup_ptr(skcd));
++		cgroup_bpf_get(sock_cgroup_ptr(skcd));
+ 	}
+ }
+ 
+-- 
+2.43.0
+

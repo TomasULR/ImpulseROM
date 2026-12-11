@@ -107,7 +107,7 @@ The next newly built release should use a distinct version (for example
 | ROM SHA-256 | `8b5279f88f976aa6ce1057a0d3868c913e1518e76e42668a87da863f49fedaca` |
 | Impulse source | Tag `v1.0-oneui9-alpha2`, commit `0fdb89ed790755f12e9823b418d5eccdf6675893`, branch `feature/oneui9`. Built from the committed tree in a local checkout, not from the container build. |
 | Firmware inputs | Source `S721BXXSFEZJ1`, multilib `S711BXXSGGZF2`, target `N975FXXS9HWHA` |
-| Kernel | Rebuilt by Impulse: `TomasULR/ExtremeKernel` branch `impulse-d2s`, commit `956b54e6f672dcf6f586d6aa34537d581326f69d`, inside the ExtremeKRNL `v2.0` `boot.img` (see [kernel-source.md](kernel-source.md)) |
+| Kernel | Rebuilt by Impulse: `Ocin4ever/ExtremeKernel` commit `2e37d06ac7` plus the patches in [kernel-d2s/](kernel-d2s/README.md), inside the ExtremeKRNL `v2.0` `boot.img` (see [kernel-source.md](kernel-source.md)) |
 | Device test status | Flashed over `OneUI9-alpha2-rc10-dbg` on the developer's SM-N975F and booted twice; the second boot reused the boot image built on the phone; no app crash, ANR, watchdog or native crash on the checked boots. Camera app opened. Hand tests (photo and rotation, hotspot with a client, KernelSU Superuser, fingerprint, S Pen) were done on rc10-dbg and not repeated on this ZIP. The kernel log of this build cannot be read without root; only the last seconds of one boot were checked. Clean flash not tested. USB adb stops answering about two minutes after boot. |
 
 ### Impulse ROM OneUI9 — Alpha 1

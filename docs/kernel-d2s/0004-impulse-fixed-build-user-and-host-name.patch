@@ -1,0 +1,25 @@
+From 956b54e6f672dcf6f586d6aa34537d581326f69d Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Tom=C3=A1=C5=A1=20Ulrych?=
+ <74597246+TomasULR@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 21:01:57 +0100
+Subject: [PATCH 4/4] impulse: fixed build user and host name
+
+---
+ impulse/build.sh | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/impulse/build.sh b/impulse/build.sh
+index 930796921..6975b9e97 100755
+--- a/impulse/build.sh
++++ b/impulse/build.sh
+@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
+ : "${CLANG:?set CLANG to the unpacked AOSP clang-r547379 directory}"
+ export PATH="$CLANG/bin:$PATH"
+ OUT=${OUT:-out}
++export KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-impulse} KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-impulse-rom}
+ 
+ # KernelSU-Next needs its full history: the KernelSU version number is derived from the commit count.
+ git submodule update --init KernelSU-Next
+-- 
+2.43.0
+

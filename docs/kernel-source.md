@@ -1,14 +1,15 @@
 # Kernel source (GPLv2)
 
-The Linux kernel is licensed under GPLv2. Impulse ROM does not vendor kernel source in this repository.
+The Linux kernel is licensed under GPLv2. Impulse ROM does not vendor a kernel tree in this repository; the
+changes of the kernel it rebuilt are in [kernel-d2s/](kernel-d2s/README.md) as patches on a public base.
 The ROM build downloads a prebuilt, checksum-verified ExtremeKRNL package, and **since OneUI9 Alpha 2 the
 d2s `boot.img` carries a kernel that Impulse rebuilt from public source with a fix**. This document records
 what is and is not provable about both.
 
 ## Kernel shipped in OneUI9 Alpha 2 (d2s)
 
-- Source: <https://github.com/TomasULR/ExtremeKernel>, branch `impulse-d2s`, based on
-  `Ocin4ever/ExtremeKernel` branch `sixteen` commit `2e37d06ac7`.
+- Source: <https://github.com/Ocin4ever/ExtremeKernel>, branch `sixteen`, commit `2e37d06ac7`, plus the
+  patches in [kernel-d2s/](kernel-d2s/README.md).
 - Changes: `cgroup_bpf_get()` added in `cgroup_sk_clone()`; KernelSU-Next moved to `89a0d4c5` (v1.1.0)
   with a one-hunk version guard; the configuration (`impulse/d2s.config`) was read from the ExtremeKRNL
   v2.0 kernel running on the phone; fixed build user and host name.
